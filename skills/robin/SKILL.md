@@ -7,13 +7,14 @@ description: Track projects in Robin - milestones, requirements and their eviden
 
 知更记录项目走到哪一步：里程碑、要达成的要求、计划条目和提议。这份说明讲的是怎么写才不违规：该写什么、什么时候写、标完成要附什么、出错了怎么办。第一次写之前读一遍。
 
-先用 `robin_list_projects` 拿到项目，其余工具都要带它返回的 `projectId`。看现状用 `robin_get_project` 和 `robin_get_board`。新建项目、修改项目名称与简介，请到知更网页里做。
+先用 `robin_list_projects` 拿到项目：返回里每一项的 `items[].project.id` 是项目标识，其余工具把它作为 `projectId` 传入。看现状用 `robin_get_project` 和 `robin_get_board`。新建项目、修改项目名称与简介，请到知更网页里做。
 
 ## 1. 里程碑怎么排
 
 - 可以预先规划多条 planned，同时最多一条 active。没有 active 时任一 planned 都可以启动，不按 seq 先后。关闭后不会自动启动下一条，要用 `robin_transition_milestone` 显式启动。
 - seq 是路线上的显示位置，也决定转交只能指向更后的里程碑；它不决定谁能先启动。
-- 暂时不做的 planned 用 `robin_transition_milestone` 的 `to=suspended` 挂起并写 `reason`。挂起的不能启动，不挡其它里程碑；恢复用 `to=planned` 并写原因。确定不做了才用 `to=abandoned`。
+- 暂时不做的 planned 用 `robin_transition_milestone` 的 `to=suspended` 挂起并写 `reason`。挂起的不能启动，不挡其它里程碑；恢复用 `to=planned` 并写原因。
+- **放弃（`to=abandoned`）之后不能恢复**，要重来只能新建里程碑。放弃之前先问用户，用户同意了再做。
 - 关闭、重开、放弃都走 `robin_transition_milestone`，关闭受证据门约束（见第 5 节）。
 
 ## 2. 版本与层级
@@ -35,14 +36,14 @@ description: Track projects in Robin - milestones, requirements and their eviden
 - 要求平铺编号（C1、C2……），不做父子。
 - 只写智能体能自行核实的事实：测试、CI、合入发布线、按发布流程投产成功并附回执。需要人亲自试用的内容、投产后的读回与观察、用户验收，交给巡枝，不写进知更，也不引用验收结论来卡关闭。
 - 一条要求只写一件可核实的事，对应一条证据。缩小范围时改原条目，不新增一条合并的。
-- 里程碑起草后改要求一律逐条改：`robin_add_criterion`、`robin_update_criterion`、`robin_remove_criterion`，都带 `expectedVersion`。`robin_update_milestone` 不接受整张要求表。调整顺序请到知更网页里做。
+- 里程碑起草后改要求一律逐条改：`robin_add_criterion`、`robin_update_criterion`、`robin_remove_criterion`，都带 `expectedVersion`。`robin_update_milestone` 不接受整张要求表。调整要求的顺序请到知更网页里做。
 - 已确认的要求改文字要带 `resetConfirmation=true`，之后重新确认；已转交的要带 `clearHandoff=true`。
 - 计划条目用 `robin_draft_plan_item`，必须写出处 `origin`，有前置就写 `dependsOn`。验收标准要能被验证：「首屏 1 秒内可交互」可以，「优化性能」不行。
 
 ## 5. 标完成必须逐条附证据
 
 - **把要求标成达成用 `robin_confirm_criterion`，每次一条，必须附证据 `evidenceRef`。这是唯一入口。**
-- 计划条目：`robin_start_plan_item` 开工，每满足一条验收标准就用 `robin_submit_acceptance_evidence` 提交一次，最后一条补齐时条目随之完成。没有验收标准的条目无法完成，请到知更网页里补上。
+- 计划条目：`robin_start_plan_item` 开工，每满足一条验收标准就用 `robin_submit_acceptance_evidence` 提交一次，最后一条补齐时条目随之完成。没有验收标准的条目无法完成。
 - 关闭里程碑：`robin_transition_milestone` `to=closed`。缺证据时返回 `evidence_required` 并列出缺哪几条。
 - 证据是可回查的引用（PR 链接、CI 运行、测试输出位置、文档与版本号），只放引用不放正文。
 - 同一条、同一个引用重复提交是安全的；换一个引用视为更正。
