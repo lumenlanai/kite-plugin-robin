@@ -2,10 +2,12 @@ package plugin_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/lumenlanai/kite/pluginsdk/manifest"
@@ -65,23 +67,6 @@ func TestToolsMatchSnapshotAndRisks(t *testing.T) {
 	for _, tool := range snapshot.Tools {
 		schemas[tool.Name] = tool.InputSchema
 	}
-	// Also written by hand: what a confirmation card puts before an argument.
-	titles := map[string]map[string]string{
-		"accept_proposal":  {"rationale": "Reason"},
-		"reject_proposal":  {"rationale": "Reason"},
-		"remove_criterion": {"code": "Requirement code"},
-	}
-	for name, arguments := range titles {
-		for argument, title := range arguments {
-			schema, _ := schemas["robin_"+name].(map[string]any)
-			properties, _ := schema["properties"].(map[string]any)
-			property, _ := properties[argument].(map[string]any)
-			if property == nil {
-				t.Fatalf("%s: snapshot has no argument %s", name, argument)
-			}
-			property["title"] = title
-		}
-	}
 	got, want := slices.Sorted(maps.Keys(parsed.Tools)), slices.Sorted(maps.Keys(risks))
 	if !slices.Equal(got, want) {
 		t.Fatalf("tool set is %v, want %v", got, want)
@@ -104,6 +89,37 @@ func TestToolsMatchSnapshotAndRisks(t *testing.T) {
 		}
 		if schemas[upstream] == nil || !reflect.DeepEqual(schema, schemas[upstream]) {
 			t.Errorf("%s: inputSchema differs from testdata/tools.json", name)
+		}
+	}
+
+	// A card that asks first lists the text and number arguments, leaving out identifiers and
+	// versions. Each of those is named in both languages, or the card would show the service's own
+	// description of it.
+	for _, name := range want {
+		tool := parsed.Tools[name]
+		if tool.Risk == "read" {
+			continue
+		}
+		var input struct {
+			Properties map[string]struct {
+				Type any `json:"type"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(tool.InputSchema, &input); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for argument, property := range input.Properties {
+			kind := fmt.Sprint(property.Type)
+			if !strings.Contains(kind, "string") && !strings.Contains(kind, "integer") && !strings.Contains(kind, "number") {
+				continue
+			}
+			if slices.ContainsFunc([]string{"id", "Id", "ID", "key", "Key", "token", "version", "Version", "digest", "hash"},
+				func(suffix string) bool { return strings.HasSuffix(argument, suffix) }) {
+				continue
+			}
+			if named := tool.ArgumentNames[argument]; named.ZH == "" || named.EN == "" {
+				t.Errorf("%s: argument %s has no name in both languages", name, argument)
+			}
 		}
 	}
 

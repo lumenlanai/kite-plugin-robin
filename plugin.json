@@ -63,6 +63,12 @@
       "toolPrefix": "robin",
       "tools": {
         "accept_proposal": {
+          "argumentNames": {
+            "rationale": {
+              "en": "Reason",
+              "zh": "理由"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -107,7 +113,6 @@
               },
               "rationale": {
                 "description": "可选。为什么收下;记入裁决记录。",
-                "title": "Reason",
                 "type": "string"
               }
             },
@@ -130,6 +135,16 @@
           "upstream": "robin_accept_proposal"
         },
         "add_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "text": {
+              "en": "Requirement",
+              "zh": "要求内容"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -187,6 +202,16 @@
           "upstream": "robin_add_criterion"
         },
         "confirm_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "evidenceRef": {
+              "en": "Evidence",
+              "zh": "证据链接"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -229,6 +254,28 @@
           "upstream": "robin_confirm_criterion"
         },
         "create_proposal": {
+          "argumentNames": {
+            "basis": {
+              "en": "Basis",
+              "zh": "依据"
+            },
+            "impact": {
+              "en": "Impact",
+              "zh": "影响"
+            },
+            "severity": {
+              "en": "Severity",
+              "zh": "严重程度"
+            },
+            "suggestedAction": {
+              "en": "Suggested action",
+              "zh": "建议做法"
+            },
+            "title": {
+              "en": "Title",
+              "zh": "标题"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -329,6 +376,20 @@
           "upstream": "robin_create_proposal"
         },
         "draft_milestone": {
+          "argumentNames": {
+            "goal": {
+              "en": "Goal",
+              "zh": "目标"
+            },
+            "name": {
+              "en": "Milestone name",
+              "zh": "里程碑名称"
+            },
+            "seq": {
+              "en": "Order",
+              "zh": "排序"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -390,6 +451,16 @@
           "upstream": "robin_draft_milestone"
         },
         "draft_plan_item": {
+          "argumentNames": {
+            "detail": {
+              "en": "Details",
+              "zh": "说明"
+            },
+            "title": {
+              "en": "Title",
+              "zh": "标题"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -715,6 +786,12 @@
           "upstream": "robin_list_proposals"
         },
         "reject_proposal": {
+          "argumentNames": {
+            "rationale": {
+              "en": "Reason",
+              "zh": "理由"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -733,7 +810,6 @@
               },
               "rationale": {
                 "description": "必填。为什么驳回。",
-                "title": "Reason",
                 "type": "string"
               }
             },
@@ -756,12 +832,17 @@
           "upstream": "robin_reject_proposal"
         },
         "remove_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "code": {
                 "description": "判据编号,如 C1。",
-                "title": "Requirement code",
                 "type": "string"
               },
               "expectedVersion": {
@@ -829,6 +910,16 @@
           "upstream": "robin_start_plan_item"
         },
         "submit_acceptance_evidence": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "evidenceRef": {
+              "en": "Evidence",
+              "zh": "证据链接"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -871,6 +962,16 @@
           "upstream": "robin_submit_acceptance_evidence"
         },
         "transition_milestone": {
+          "argumentNames": {
+            "reason": {
+              "en": "Reason",
+              "zh": "原因"
+            },
+            "to": {
+              "en": "New status",
+              "zh": "改为状态"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -919,6 +1020,16 @@
           "upstream": "robin_transition_milestone"
         },
         "update_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "text": {
+              "en": "Requirement",
+              "zh": "要求内容"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -1000,6 +1111,20 @@
           "upstream": "robin_update_criterion"
         },
         "update_milestone": {
+          "argumentNames": {
+            "goal": {
+              "en": "Goal",
+              "zh": "目标"
+            },
+            "name": {
+              "en": "Milestone name",
+              "zh": "里程碑名称"
+            },
+            "seq": {
+              "en": "Order",
+              "zh": "排序"
+            }
+          },
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
