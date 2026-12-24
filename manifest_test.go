@@ -65,6 +65,23 @@ func TestToolsMatchSnapshotAndRisks(t *testing.T) {
 	for _, tool := range snapshot.Tools {
 		schemas[tool.Name] = tool.InputSchema
 	}
+	// Also written by hand: what a confirmation card puts before an argument.
+	titles := map[string]map[string]string{
+		"accept_proposal":  {"rationale": "Reason"},
+		"reject_proposal":  {"rationale": "Reason"},
+		"remove_criterion": {"code": "Requirement code"},
+	}
+	for name, arguments := range titles {
+		for argument, title := range arguments {
+			schema, _ := schemas["robin_"+name].(map[string]any)
+			properties, _ := schema["properties"].(map[string]any)
+			property, _ := properties[argument].(map[string]any)
+			if property == nil {
+				t.Fatalf("%s: snapshot has no argument %s", name, argument)
+			}
+			property["title"] = title
+		}
+	}
 	got, want := slices.Sorted(maps.Keys(parsed.Tools)), slices.Sorted(maps.Keys(risks))
 	if !slices.Equal(got, want) {
 		t.Fatalf("tool set is %v, want %v", got, want)
@@ -87,6 +104,54 @@ func TestToolsMatchSnapshotAndRisks(t *testing.T) {
 		}
 		if schemas[upstream] == nil || !reflect.DeepEqual(schema, schemas[upstream]) {
 			t.Errorf("%s: inputSchema differs from testdata/tools.json", name)
+		}
+	}
+
+	// Follow each subject through a result shaped like the service's.
+	milestone := `{"id":"mls-1","name":"M1","status":"active","version":4,"closeCriteria":[
+		{"code":"C1","met":true,"text":"Exports open in a spreadsheet."},
+		{"code":"C2","met":false,"text":"A shared link expires after a week."}]}`
+	proposals := `{"total":2,"items":[
+		{"id":"ppl-1","kind":"todo","status":"pending","title":"Add a dark theme","version":1},
+		{"id":"ppl-2","kind":"todo","status":"pending","title":"Keep drafts offline","version":1}]}`
+	for _, card := range []struct {
+		tool, read, result string
+		arguments          map[string]string
+		want               string
+	}{
+		{"remove_criterion", "get_milestone", milestone, map[string]string{"code": "C2"}, "A shared link expires after a week."},
+		{"accept_proposal", "list_proposals", proposals, map[string]string{"proposalId": "ppl-2"}, "Keep drafts offline"},
+		{"reject_proposal", "list_proposals", proposals, map[string]string{"proposalId": "ppl-1"}, "Add a dark theme"},
+	} {
+		subject := parsed.Tools[card.tool].Subject
+		if subject == nil || subject.Tool != card.read {
+			t.Fatalf("%s: subject is %+v, want one read with %s", card.tool, subject, card.read)
+		}
+		steps, ok := subject.Steps()
+		if !ok {
+			t.Fatalf("%s: path %q does not parse", card.tool, subject.Path)
+		}
+		var value any
+		if err := json.Unmarshal([]byte(card.result), &value); err != nil {
+			t.Fatal(err)
+		}
+		for _, step := range steps {
+			object, _ := value.(map[string]any)
+			value = object[step.Field]
+			if step.Key == "" {
+				continue
+			}
+			list, _ := value.([]any)
+			value = nil
+			for _, item := range list {
+				if element, _ := item.(map[string]any); element[step.Key] == card.arguments[step.Argument] {
+					value = element
+					break
+				}
+			}
+		}
+		if value != card.want {
+			t.Errorf("%s: the card would read %v, want %q", card.tool, value, card.want)
 		}
 	}
 }
