@@ -107,6 +107,7 @@
               },
               "rationale": {
                 "description": "可选。为什么收下;记入裁决记录。",
+                "title": "Reason",
                 "type": "string"
               }
             },
@@ -122,6 +123,10 @@
             "zh": "采纳提议并排进里程碑"
           },
           "server": "main",
+          "subject": {
+            "path": "items[id={proposalId}].title",
+            "tool": "list_proposals"
+          },
           "upstream": "robin_accept_proposal"
         },
         "add_criterion": {
@@ -728,6 +733,7 @@
               },
               "rationale": {
                 "description": "必填。为什么驳回。",
+                "title": "Reason",
                 "type": "string"
               }
             },
@@ -743,6 +749,10 @@
             "zh": "驳回提议"
           },
           "server": "main",
+          "subject": {
+            "path": "items[id={proposalId}].title",
+            "tool": "list_proposals"
+          },
           "upstream": "robin_reject_proposal"
         },
         "remove_criterion": {
@@ -751,6 +761,7 @@
             "properties": {
               "code": {
                 "description": "判据编号,如 C1。",
+                "title": "Requirement code",
                 "type": "string"
               },
               "expectedVersion": {
@@ -779,6 +790,10 @@
             "zh": "删除一条要求"
           },
           "server": "main",
+          "subject": {
+            "path": "closeCriteria[code={code}].text",
+            "tool": "get_milestone"
+          },
           "upstream": "robin_remove_criterion"
         },
         "start_plan_item": {
