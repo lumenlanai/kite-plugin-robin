@@ -1,0 +1,929 @@
+{
+  "tools": [
+    {
+      "name": "robin_list_projects",
+      "description": "列出本凭据可访问的项目,每项附看板计数概览(有多少事在等人处理)。**这是每次会话的第一步**:其它工具都要 projectId,而它只能从这里来。返回的清单就是你被授权看到的全部,不是这台服务器上的全部项目——看不到某个项目意味着这条连接没被授权到它,不要据此告诉用户那个项目不存在。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "可选。单页条数,默认 50,上限 200。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_get_project",
+      "description": "读一个项目的画像与推进状态:意图简介、健康度、审批档、正在进行的里程碑、最近一次流水线运行停在哪。要回答「这个项目现在怎么样」先用它。返回里的 unavailable 列出没能取到的部分——它非空时不要把缺失读成「没有数据」。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_list_milestones",
+      "description": "列出项目的里程碑。浏览里程碑用 robin_list_milestones 的 view=summary,要看判据正文再用 robin_get_milestone 取单个:view=summary(省略时的默认)每条只回编号、名称、状态、seq、版本、父里程碑与判据计数(total / met / handedOff),体积不随判据条数增长;view=full 每条带全部关闭判据,每条判据有编号、文本、是否达成与证据引用,需要逐条核对时显式带上它。query 按名称或目标里的关键词检索(大小写不敏感),parentMilestoneId 只看某个里程碑下的子里程碑,limit / offset 分页,total 是筛选后的全量。要判断一个里程碑能不能收,逐条看 closeCriteria 里的 met 与 evidenceRef,不要按里程碑的 status 猜——status 是人推进的结果,判据才是依据。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "可选。单页条数,默认 50,上限 200。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parentMilestoneId": {
+            "description": "可选。只看挂在这个里程碑下的子里程碑。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "query": {
+            "description": "可选。名称或目标里的关键词,大小写不敏感,不超过 100 个字。",
+            "type": "string"
+          },
+          "status": {
+            "description": "可选。按状态筛选;省略则全部返回。",
+            "enum": [
+              "planned",
+              "active",
+              "suspended",
+              "closed",
+              "abandoned"
+            ],
+            "type": "string"
+          },
+          "view": {
+            "description": "可选。summary 只回浏览要的几项与判据计数;full 带全部判据正文与证据。省略时为 summary。",
+            "enum": [
+              "summary",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_get_milestone",
+      "description": "取一个里程碑的完整内容:目标、全部关闭判据(编号、文本、是否达成、证据引用、转交)与版本。浏览里程碑用 robin_list_milestones 的 view=summary,要看判据正文再用 robin_get_milestone 取单个;要看判据正文就用它按里程碑标识取这一个。返回的就是 robin_list_milestones 的 view=full 里对应的那一条。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "milestoneId": {
+            "description": "里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_get_board",
+      "description": "读看板快照:正在等人处理的事项——门禁待放行、待裁决的决策与提议、被阻塞的计划条目、失败的流水线环节、判断依据已更新需复核、推进已停下、高危未读通知,按严重度排序。counts 是各类的全量计数,items 受 limit 截断,truncated 告诉你是否还有更多。要回答「现在该做什么」用它;它与用户在网页上看到的看板是同一份数据。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "可选。返回的条目数,默认 50,上限 200。counts 不受它影响,始终是全量。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_list_plan_items",
+      "description": "列出推进计划条目:标题、验收标准、依赖的前置条目、状态与出处。dependsOn 指向同一计划内其它条目的标识;要判断某条能不能开工,先确认它依赖的条目都已 done。acceptance 是这条活干成的判据,origin 是它从哪来的(无出处不落项)。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "可选。单页条数,默认 50,上限 200。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestoneId": {
+            "description": "可选。只看某个里程碑下的条目。",
+            "type": "string"
+          },
+          "offset": {
+            "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "status": {
+            "description": "可选。按状态筛选;省略则全部返回。",
+            "enum": [
+              "todo",
+              "in_progress",
+              "blocked",
+              "done",
+              "dropped"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_list_proposals",
+      "description": "列出提议:巡枝的质量结论与外部 agent、用户提的待办建议。status=pending 的是还在等人裁决的,它们会出现在看板的待裁决里。每条带 version(裁决时作为 expectedVersion)、正文(依据、影响、建议动作)与来源引用;已裁决的带裁决记录:谁、什么时候、去向(planned 收下 / merged 并入 / rejected 驳回)与依据。",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "可选。单页条数,默认 50,上限 200。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "status": {
+            "description": "可选。按状态筛选;省略则全部返回。",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_draft_milestone",
+      "description": "在项目下起草一个里程碑:这一段路要走到哪,以及**凭什么算走完**。规则:可预先规划多条 planned,同时最多一条 active;没有 active 时任一 planned 都可以启动,不按 seq 先后;关闭后不自动启动下一条,要用 robin_transition_milestone 显式启动;判据放在 y 版本;z 修复版作为子里程碑只记投产;新需求进下一个 y;不迁移判据;判据平铺编号,不做父子;判据只写智能体能自行核实的事实,需要人亲自试用的内容交巡枝;判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。名称与层级:里程碑名称以版本号开头(如 M0.10.0 · 标题、v0.26 · 标题);X.Y.0 只能挂在不带第三段的 X.Y 下;X.Y.Z(Z>0)只能挂在前两段相同的 X.Y 或 X.Y.0 下;两段 X.Y 只能在根层;同一父节点下或根层版本号不能重复(放弃的不算);已关闭或已放弃的里程碑名称格式可例外;更新只拒绝这次改动新引入的问题,原有问题不挡编辑。怎么按批划分:一批可并发的分路划为一个里程碑,这批分路合入发布线即可关闭;下一批要开工就用 robin_transition_milestone 显式启动;发布单独成一个里程碑,判据只写「按发布流程投产成功,发布回执入档」,回执到手即可关闭;单个里程碑判据不超过 32 条,超出时拆成多批,不合并判据凑数;批次与发布里程碑作为 y 的子里程碑,使用 z 号命名(如 M0.10.0 下的 M0.10.1 · 批 2),判据只记合入或投产事实,不复制 y 的判据。完整规范见 get_skill。判据须智能体自闭合,规则与例子见判据数组字段说明。closeCriteria 是关闭判据,逐条可验证——「完善文档」不是判据,「安装指引在全新环境里被走通过一次」是。判据编号(如 C1)会贯穿计划条目、证据与关闭记录,用于互相指认同一条。起草出来的里程碑处于 planned:它进了路线图,但还没开工;计划条目就绪后可用 robin_transition_milestone 启动,不需要用户来页面点。里程碑之间有先后,seq 就是路线图上的位置;补插一个前置里程碑时给它一个更小的 seq,不要指望按创建时间排。目标与验收标准的正式论证归鹿灯,goal 只放一句话说清这一步要拿到什么。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "closeCriteria": {
+            "description": "关闭判据与计划条目的验收标准必须能由智能体自闭合,并且止于开发:判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。能写的是测试、CI、合入发布线、按发布流程投产成功并附发布回执。用户验收归巡枝。规则分三层:硬拦明确的人做闭合,返回 criterion_needs_agent_closable;硬拦越过开发边界的写法,返回 invalid_params 与 reason=criterion_belongs_to_flicker;可疑的判断动作没有闭合结论时写入成功,warnings 返回 agent_closable_suspect。硬拦验收、签收、签字、签署、拍板、给出结论、认可、批准通过或 sign off/give a verdict,以及验收含义的 accept(能/可以/can 不豁免);确认/验证/检查/测试/试用/审阅后给出无误、没问题、通过等结论,或把人的动作作为标记达成/关闭条件,也硬拦。没有后续结论或关闭条件的裸批准/approve/确认,仅在直接指向本轮改动、发布、版本、里程碑、结果、修复时硬拦;付款、待审批请求等普通产品操作放行。描述产品结果属于合规,产品对象不限白名单;本轮/这一轮等词不单独触发拒绝。合规例:用户可以试用新功能;Users can try the new editor;按发布流程投产成功,发布回执入档。违规例:用户验收;用户可以确认问题已解决;生产探针读回已装版本。警告例:用户需要试用新功能。收到警告时检查它是否依赖人判断:若是,改为测试、CI、合入发布线或发布回执这类开发事实,或移交巡枝;若只是产品能力,明确写出可观察的产品行为与自动核实方法,不要反复原样重试。已有记录只豁免决策卡中的确认/授权。每条带编号与文本。不给判据的里程碑只能靠「感觉做完了」关闭——那正是这个字段要挡的事。",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "编号,如 C1。",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "判据文本。须智能体自闭合;规则与例子见所属判据数组字段说明。",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "description": "可选。一句话说清这一段路要拿到什么。",
+            "type": "string"
+          },
+          "name": {
+            "description": "里程碑名称。用「这一步要拿到什么」来命名,不要用「第二阶段」。",
+            "type": "string"
+          },
+          "parentMilestoneId": {
+            "description": "可选。父里程碑标识;补丁/衍生里程碑用它归入共同目标的基线里程碑。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "seq": {
+            "description": "可选。路线图上的排序位,越小越靠前,默认 0。",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_update_milestone",
+      "description": "更新里程碑的名称、目标、排序位、父里程碑或整体目标的转交记录;不改判据。规则:里程碑起草后改判据一律逐条用 robin_add_criterion / robin_update_criterion / robin_remove_criterion / robin_move_criterion,改几条调几次;robin_update_milestone 不接受 closeCriteria;标完成必须逐条确认并附证据。名称与父节点:里程碑名称以版本号开头(如 M0.10.0 · 标题、v0.26 · 标题);X.Y.0 只能挂在不带第三段的 X.Y 下;X.Y.Z(Z>0)只能挂在前两段相同的 X.Y 或 X.Y.0 下;两段 X.Y 只能在根层;同一父节点下或根层版本号不能重复(放弃的不算);已关闭或已放弃的里程碑名称格式可例外;更新只拒绝这次改动新引入的问题,原有问题不挡编辑。完整规范见 get_skill。传了 closeCriteria 整次调用被拒绝(use_criterion_tools,data.version 带当前版本),其它字段也不生效。必须带从读取结果取得的 expectedVersion,冲突时返回 conflict 与最新 currentVersion,重读后再决定,不能覆盖别人的新修改。parentMilestoneId 只能指向同项目里程碑,传空串表示移到根层;自指、跨项目和成环会被拒绝。整体目标尚未完成时可以用 goalHandoff 转交到 seq 更后的 planned/active 里程碑,但必须同时给目标、原因与证据;单条判据的转交用 robin_update_criterion。判据标为达成只能经 robin_confirm_criterion 逐条确认并附证据。状态不从这里改,只能走 robin_transition_milestone,因此关闭证据门绕不过去。回执只回新版本号、全部判据编号(order)与未确认的编号(unconfirmed),要看判据全文用 robin_get_milestone。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "description": "必填。读取到的里程碑 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "goal": {
+            "description": "可选。新的目标;空串表示清空。",
+            "type": "string"
+          },
+          "goalHandoff": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "可选。把整体目标转交到后续里程碑;传 null 清除。",
+                "properties": {
+                  "evidenceRef": {
+                    "description": "支持这次范围变更的证据引用。",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "为什么延期、变更或转交。",
+                    "type": "string"
+                  },
+                  "toMilestoneId": {
+                    "description": "同项目、seq 更后的 planned 或 active 里程碑标识。",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "toMilestoneId",
+                  "reason",
+                  "evidenceRef"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "可选。把整体目标转交到后续里程碑;传 null 清除。"
+          },
+          "milestoneId": {
+            "description": "要更新的里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "name": {
+            "description": "可选。新的里程碑名称。",
+            "type": "string"
+          },
+          "parentMilestoneId": {
+            "description": "可选。新的父里程碑标识;空串表示移到根层。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "seq": {
+            "description": "可选。内部稳定排序位;用户界面不会把它显示成里程碑编号。",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_transition_milestone",
+      "description": "执行一次合法的里程碑状态迁移。规则:可预先规划多条 planned,同时最多一条 active;没有 active 时任一 planned 都可以启动,不按 seq 先后;关闭后不自动启动下一条,要用 robin_transition_milestone 显式启动;暂时不做的 planned 用 robin_transition_milestone 的 to=suspended 挂起并写 reason;挂起的不能启动、不挡其它里程碑,子里程碑照常推进;恢复用 to=planned 并写 reason,回到原位置;标完成必须逐条确认并附证据。完整规范见 get_skill。planned→active 只在服务端拒绝第二个 active,不看 seq 先后,也不看父里程碑状态。判据全部带证据的 planned 里程碑(如 z 修复版)可直接 planned→closed:不占 active,也不动路线上的其它里程碑。active→closed 要求整体目标带完整 goalHandoff,或每条判据要么 met=true 且带 evidenceRef、要么 met=false 且带完整 handoff;关闭成功后不自动启动下一条;下一批要开工,再显式调 robin_transition_milestone 启动。planned→suspended 挂起、suspended→planned 恢复,都必须带 reason;挂起的不能启动或关闭(milestone_suspended),要做先恢复。closed→active 可重开,planned/active/suspended→abandoned 可放弃;没有跳过状态机或证据门的参数。必须带 expectedVersion,过期时返回 conflict 与最新 currentVersion。",
+      "risk": "irreversible",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "description": "必填。读取到的里程碑 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestoneId": {
+            "description": "要迁移的里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "reason": {
+            "description": "挂起(to=suspended)与恢复(suspended→planned,to=planned)时必填:为什么暂时不做 / 为什么现在接着做,最长 500 字;其它迁移不要带。",
+            "type": "string"
+          },
+          "to": {
+            "description": "目标状态。",
+            "enum": [
+              "active",
+              "closed",
+              "abandoned",
+              "suspended",
+              "planned"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "expectedVersion",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_add_criterion",
+      "description": "给里程碑新增一条关闭判据,不必重发整张判据表。规则:判据平铺编号,不做父子;判据只写智能体能自行核实的事实,需要人亲自试用的内容交巡枝;判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭;单个里程碑判据不超过 32 条,超出时拆成多批,不合并判据凑数;一条判据只写一件可核实的事、对应一条证据;要缩小已有判据的范围,用 robin_update_criterion 改原判据,不新增一条合并判据。完整规范见 get_skill。position 可选:给 before 或 after(最多一个)把它放在某条之前 / 之后,都不给就追加末尾。同编号同正文是幂等重放(changed=false);同编号不同正文拒绝(criterion_exists),要改文字用 robin_update_criterion。新增出来的判据一律未达成;达成只能经 robin_confirm_criterion 逐条确认并附证据。必须带 expectedVersion,冲突时返回 conflict 与最新 currentVersion;未涉及的判据逐字节不变。里程碑已关闭或已放弃时拒绝(milestone_closed),要改先重开。回执只回被动到的那一条、新版本号与全部编号(order)。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "判据编号,如 C1。",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "description": "必填。读取到的里程碑 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestoneId": {
+            "description": "里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "position": {
+            "additionalProperties": false,
+            "description": "可选。新判据的位置;before 与 after 最多给一个。",
+            "properties": {
+              "after": {
+                "description": "落在这条判据之后。",
+                "type": "string"
+              },
+              "before": {
+                "description": "落在这条判据之前。",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "text": {
+            "description": "判据文本。须智能体自闭合;规则与例子见 robin_draft_milestone 的判据数组字段说明。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "expectedVersion",
+          "code",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_update_criterion",
+      "description": "改写一条判据的正文或转交,不必重发整张判据表。规则:判据只写智能体能自行核实的事实,需要人亲自试用的内容交巡枝;判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭;标完成必须逐条确认并附证据;一条判据只写一件可核实的事、对应一条证据;要缩小已有判据的范围,用 robin_update_criterion 改原判据,不新增一条合并判据。完整规范见 get_skill。至少给 text 或 handoff 之一。handoff 三态:不给 = 不动;null = 清除转交;对象 = 设置转交(toMilestoneId、reason、evidenceRef 三者齐全,目标须是同项目 seq 更后的 planned、active 或 suspended 里程碑)。已确认的判据改文字默认拒绝(criterion_confirmed);带 resetConfirmation=true 才改写并作废确认,回执 needsReconfirm=true,新正文要重新确认。已转交的判据改文字默认拒绝(criterion_handed_off);带 clearHandoff=true 才改写并清掉转交,回执 handoffCleared=true。已确认的判据不能改转交(先 resetConfirmation)。这个工具不能把判据标为达成。与现状完全一致的请求是幂等重放(changed=false)。必须带 expectedVersion,冲突时返回 conflict 与最新 currentVersion;未涉及的判据逐字节不变。里程碑已关闭或已放弃时拒绝(milestone_closed),要改先重开。回执只回被动到的那一条、新版本号与全部编号(order)。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clearHandoff": {
+            "description": "可选。已转交的判据改文字时必须带 true,会清掉转交。",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "判据编号,如 C1。",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "description": "必填。读取到的里程碑 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "可选。设置转交;传 null 清除转交;不给则不动。",
+                "properties": {
+                  "evidenceRef": {
+                    "description": "支持这次范围变更的证据引用。",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "为什么延期、变更或转交。",
+                    "type": "string"
+                  },
+                  "toMilestoneId": {
+                    "description": "同项目、seq 更后的 planned 或 active 里程碑标识。",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "toMilestoneId",
+                  "reason",
+                  "evidenceRef"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "可选。设置转交;传 null 清除转交;不给则不动。"
+          },
+          "milestoneId": {
+            "description": "里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "resetConfirmation": {
+            "description": "可选。已确认的判据改文字时必须带 true,会作废这次确认。",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "可选。新的判据文本。须智能体自闭合。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "expectedVersion",
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_draft_plan_item",
+      "description": "在某个里程碑下起草一条推进计划条目。规则:判据只写智能体能自行核实的事实,需要人亲自试用的内容交巡枝;判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭;行动推进时当轮更新计划,不要事后补。完整规范见 get_skill。判据须智能体自闭合,规则与例子见判据数组字段说明。acceptance 是这条活干成的判据,写得能被验证——「优化性能」不是判据,「首屏在 1s 内可交互」是。dependsOn 指向同一计划内的其它条目:有前置就写上,否则它会被当成可以立刻开工的活派出去。origin 是出处,无出处不落项。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "acceptance": {
+            "description": "关闭判据与计划条目的验收标准必须能由智能体自闭合,并且止于开发:判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。能写的是测试、CI、合入发布线、按发布流程投产成功并附发布回执。用户验收归巡枝。规则分三层:硬拦明确的人做闭合,返回 criterion_needs_agent_closable;硬拦越过开发边界的写法,返回 invalid_params 与 reason=criterion_belongs_to_flicker;可疑的判断动作没有闭合结论时写入成功,warnings 返回 agent_closable_suspect。硬拦验收、签收、签字、签署、拍板、给出结论、认可、批准通过或 sign off/give a verdict,以及验收含义的 accept(能/可以/can 不豁免);确认/验证/检查/测试/试用/审阅后给出无误、没问题、通过等结论,或把人的动作作为标记达成/关闭条件,也硬拦。没有后续结论或关闭条件的裸批准/approve/确认,仅在直接指向本轮改动、发布、版本、里程碑、结果、修复时硬拦;付款、待审批请求等普通产品操作放行。描述产品结果属于合规,产品对象不限白名单;本轮/这一轮等词不单独触发拒绝。合规例:用户可以试用新功能;Users can try the new editor;按发布流程投产成功,发布回执入档。违规例:用户验收;用户可以确认问题已解决;生产探针读回已装版本。警告例:用户需要试用新功能。收到警告时检查它是否依赖人判断:若是,改为测试、CI、合入发布线或发布回执这类开发事实,或移交巡枝;若只是产品能力,明确写出可观察的产品行为与自动核实方法,不要反复原样重试。已有记录只豁免决策卡中的确认/授权。每条带编号与文本,编号会贯穿测试与 PR 用于追溯。",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "编号,如 AC-1。",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "判据文本。须智能体自闭合;规则与例子见所属判据数组字段说明。",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "dependsOn": {
+            "description": "可选。依赖的前置条目标识。",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "detail": {
+            "description": "可选。展开说明。",
+            "type": "string"
+          },
+          "milestoneId": {
+            "description": "归属的里程碑,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "origin": {
+            "additionalProperties": false,
+            "description": "出处。无出处不落项;鹿灯事实使用 deerlight,并在 ref 中保留文档标识与版本。",
+            "properties": {
+              "kind": {
+                "description": "出处类型;必须使用这里声明的稳定词表,不需要先读取样例猜值。",
+                "enum": [
+                  "user",
+                  "methodology",
+                  "github",
+                  "deerlight",
+                  "xunzhi",
+                  "external"
+                ],
+                "type": "string"
+              },
+              "ref": {
+                "description": "出处引用:鹿灯文档、提议标识、issue 链接等。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "ref"
+            ],
+            "type": "object"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "title": {
+            "description": "一句话说清要干什么。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "title",
+          "origin"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_start_plan_item",
+      "description": "计划条目开工:把「待办」或「受阻」的条目改为进行中。行动一开始就调,计划状态要跟着行动走,不要事后补。必须带从 robin_list_plan_items 取得的 expectedVersion,冲突时返回 conflict 与最新 currentVersion。条目已经在进行中时是幂等的,直接回当前状态。已完成或已放弃的条目不能从这里重开。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "description": "必填。读取到的条目 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "planItemId": {
+            "description": "要开工的计划条目标识,从 robin_list_plan_items 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planItemId",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_submit_acceptance_evidence",
+      "description": "为计划条目的一条验收标准提交达成证据,一次一条。证据是可回查的引用(PR、CI 运行、测试输出、鹿灯文档),不是一句「做完了」。条目必须先开工(robin_start_plan_item)。最后一条标准补齐证据的那次提交,条目随之完成;没有单独的「标完成」入口,也没有一次标完全部的入口。同一条标准、同一个引用重复提交是幂等的(回执 changed=false,不比对 expectedVersion);换一个引用视为更正。必须带 expectedVersion,冲突时返回 conflict 与最新 currentVersion。提交人与时刻由服务端记录。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "验收标准编号,如 AC-1。",
+            "type": "string"
+          },
+          "evidenceRef": {
+            "description": "证据引用,如 github:lumenlanai/robin#390 或 CI 运行链接;不要贴证据正文。",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "description": "必填。读取到的条目 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "planItemId": {
+            "description": "计划条目标识,从 robin_list_plan_items 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planItemId",
+          "expectedVersion",
+          "code",
+          "evidenceRef"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_create_proposal",
+      "description": "提出一条待办、缺陷或需求。**这是提议,不是命令**:它进入待裁决队列,由人决定收不收、什么时候做。提交成功不等于「已经排进计划」,不要这样告诉用户。必须给出来源:sourceRef.run 是产出这个判断的那次运行或验证,evidence 至少一条——一条没有来源的「建议修复 X」,用户没有任何依据判断它是真问题还是幻觉。重复提交同一件事请复用同一个 idemKey,不会产生第二条。提交的是**待办建议**;正式的质量结论由质量面产出,这个工具给不了。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "description": "可选。判断依据或复现步骤——凭什么说这是个问题。",
+            "type": "string"
+          },
+          "idemKey": {
+            "description": "幂等键。同一件事重复提交时给同一个值。",
+            "type": "string"
+          },
+          "impact": {
+            "description": "可选。影响范围。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "severity": {
+            "description": "可选。严重度,默认 medium。",
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "sourceRef": {
+            "additionalProperties": false,
+            "description": "来源。无来源拒收。",
+            "properties": {
+              "evidence": {
+                "description": "证据引用,至少一条。鹿灯证据必须带 version——不记版本的引用等于没有引用。",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "description": "证据类型,如 deerlight / github / ci / log。",
+                      "type": "string"
+                    },
+                    "locator": {
+                      "description": "定位串:文档标识、PR 链接、构建号等。",
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "可选,鹿灯证据必填。",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "locator"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "run": {
+                "description": "产出这个判断的那次运行 / 验证的标识。",
+                "type": "string"
+              },
+              "version": {
+                "description": "可选。被判断对象的版本(commit / tag / 构建号)。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "run",
+              "evidence"
+            ],
+            "type": "object"
+          },
+          "suggestedAction": {
+            "description": "可选。建议动作。它是建议,采纳与否由人裁决。",
+            "type": "string"
+          },
+          "title": {
+            "description": "一句话说清是什么事。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "idemKey",
+          "sourceRef"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_confirm_criterion",
+      "description": "为里程碑的一条关闭判据确认达成并附证据,一次一条。判据只写智能体能自行核实的事实,这里的证据就是那份事实的引用。robin_update_milestone 不能再把判据标为达成,这是唯一入口。同一条判据、同一个引用重复确认是幂等的(回执 changed=false,不比对 expectedVersion);换一个引用视为更正。已转交的判据确认后转交即被取代。里程碑已关闭或已放弃时不再接收。必须带 expectedVersion,冲突时返回 conflict 与最新 currentVersion。确认人与时刻由服务端记录。全部判据确认(或带证据转交)之后,才能用 robin_transition_milestone 关闭里程碑;缺证据时返回 evidence_required,data.missing 说清缺哪几条。",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "判据编号,如 C1。",
+            "type": "string"
+          },
+          "evidenceRef": {
+            "description": "证据引用,如 github:lumenlanai/robin#390 或 CI 运行链接;不要贴证据正文。",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "description": "必填。读取到的里程碑 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestoneId": {
+            "description": "里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "expectedVersion",
+          "code",
+          "evidenceRef"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_remove_criterion",
+      "description": "删除里程碑的一条判据,不必重发整张判据表。完整规范见 get_skill。编号不存在时报错(criterion_not_found,data.order 带现有编号),不会当作已删除:拼错编号不能被静默放行。已确认的判据不能删(criterion_confirmed),已转交的判据不能删(criterion_handed_off)。必须带 expectedVersion,冲突时返回 conflict 与最新 currentVersion;未涉及的判据逐字节不变。里程碑已关闭或已放弃时拒绝(milestone_closed),要改先重开。回执只回被动到的那一条、新版本号与全部编号(order)。",
+      "risk": "irreversible",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "判据编号,如 C1。",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "description": "必填。读取到的里程碑 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestoneId": {
+            "description": "里程碑标识,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestoneId",
+          "expectedVersion",
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_accept_proposal",
+      "description": "收下一条待裁决提议:排进指定里程碑,成为一条新的计划条目(标题取自提议,出处记为这条提议)。里程碑必须在提议所在的项目,且未结束。可以顺手给新条目写验收标准;不写的条目在补上验收标准之前无法完成。必须带从 robin_list_proposals 取得的 expectedVersion,冲突时返回 conflict 与最新 currentVersion。对已经这样收下的提议重放同一个调用是幂等的(回执 changed=false)。裁决人记为这张凭据,rationale 原样落库。",
+      "risk": "irreversible",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "acceptance": {
+            "description": "可选。新条目的验收标准。关闭判据与计划条目的验收标准必须能由智能体自闭合,并且止于开发:判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。能写的是测试、CI、合入发布线、按发布流程投产成功并附发布回执。用户验收归巡枝。规则分三层:硬拦明确的人做闭合,返回 criterion_needs_agent_closable;硬拦越过开发边界的写法,返回 invalid_params 与 reason=criterion_belongs_to_flicker;可疑的判断动作没有闭合结论时写入成功,warnings 返回 agent_closable_suspect。硬拦验收、签收、签字、签署、拍板、给出结论、认可、批准通过或 sign off/give a verdict,以及验收含义的 accept(能/可以/can 不豁免);确认/验证/检查/测试/试用/审阅后给出无误、没问题、通过等结论,或把人的动作作为标记达成/关闭条件,也硬拦。没有后续结论或关闭条件的裸批准/approve/确认,仅在直接指向本轮改动、发布、版本、里程碑、结果、修复时硬拦;付款、待审批请求等普通产品操作放行。描述产品结果属于合规,产品对象不限白名单;本轮/这一轮等词不单独触发拒绝。合规例:用户可以试用新功能;Users can try the new editor;按发布流程投产成功,发布回执入档。违规例:用户验收;用户可以确认问题已解决;生产探针读回已装版本。警告例:用户需要试用新功能。收到警告时检查它是否依赖人判断:若是,改为测试、CI、合入发布线或发布回执这类开发事实,或移交巡枝;若只是产品能力,明确写出可观察的产品行为与自动核实方法,不要反复原样重试。已有记录只豁免决策卡中的确认/授权。",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "编号,如 AC-1。",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "验收标准文本。须智能体自闭合。",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "expectedVersion": {
+            "description": "必填。读取到的提议 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestoneId": {
+            "description": "排进哪个里程碑,从 robin_list_milestones 取得。",
+            "type": "string"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "proposalId": {
+            "description": "提议标识,从 robin_list_proposals 取得。",
+            "type": "string"
+          },
+          "rationale": {
+            "description": "可选。为什么收下;记入裁决记录。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposalId",
+          "expectedVersion",
+          "milestoneId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "robin_reject_proposal",
+      "description": "驳回一条待裁决提议。必须写明原因(rationale):人可以不采纳,但要留下为什么不采纳。驳回不改提议正文,也不改巡枝的质量结论本身。必须带 expectedVersion,冲突时返回 conflict 与最新 currentVersion。对已经这样驳回的提议重放是幂等的。",
+      "risk": "irreversible",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "description": "必填。读取到的提议 version,必须大于 0。",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "projectId": {
+            "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+            "type": "string"
+          },
+          "proposalId": {
+            "description": "提议标识,从 robin_list_proposals 取得。",
+            "type": "string"
+          },
+          "rationale": {
+            "description": "必填。为什么驳回。",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposalId",
+          "expectedVersion",
+          "rationale"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
