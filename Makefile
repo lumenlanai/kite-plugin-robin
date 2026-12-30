@@ -15,8 +15,13 @@ package:
 	trap 'rm -rf "$$staging"' EXIT; \
 	mkdir -p "$$output" "$$staging/any"; \
 	cp -R plugin.json mcp.json LICENSE skills assets "$$staging/any/"; \
+	bundle="$$staging/any"; \
+	find "$$bundle" -type d -exec chmod 0755 {} +; \
+	find "$$bundle" -type f -exec chmod 0644 {} +; \
+	find "$$bundle" -type f -exec env TZ=UTC touch -t 202001010000.00 {} +; \
+	find "$$bundle" -depth -type d -exec env TZ=UTC touch -t 202001010000.00 {} +; \
 	archive="$$staging/$$name-$$version-any.zip"; \
-	(cd "$$staging/any" && zip -q -r "$$archive" .); \
+	(cd "$$bundle" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | TZ=UTC ZIPOPT= zip -q -X -@ "$$archive"); \
 	mv "$$archive" "$$output/"
 
 check: package
